@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blockchain Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Blockchain Platform</h1>
+            <p>Manage your transactions, check balance, and mine blocks in your personal blockchain.</p>
+        </header>
+
+        <div class="content">
+            <!-- Account Creation Form -->
+            <section class="account-creation-form">
+                <h2>Create Account</h2>
+                <form id="registerForm">
+                    <input type="text" id="name" placeholder="Your Name" required>
+                    <input type="text" id="cnic" placeholder="Your CNIC" required>
+                    <input type="password" id="password" placeholder="Your Password" required>
+                    <button type="submit" class="btn">Create Account</button>
+                </form>
+            </section>
+
+            <!-- Transaction Form -->
+            <section class="transaction-form">
+                <h2>Transaction</h2>
+                <form id="transactionForm">
+                    <input type="text" id="senderCnic" placeholder="Sender CNIC" required>
+                    <input type="password" id="senderPassword" placeholder="Sender Password" required>
+                    <input type="text" id="receiverCnic" placeholder="Receiver CNIC" required>
+                    <input type="number" id="amount" placeholder="Amount" required>
+                    <button type="submit" class="btn">Submit Transaction</button>
+                </form>
+            </section>
+
+            <!-- Buttons to Mine Block and View Blockchain -->
+            <section class="main-buttons">
+                <button class="btn" onclick="mineBlock()">Mine Block</button>
+                <button class="btn" onclick="viewBlockchain()">View Blockchain</button>
+            </section>
+
+            <!-- Check Balance Section -->
+            <section class="check-balance">
+                <h2>Check Balance</h2>
+                <form id="checkBalanceForm">
+                    <input type="text" id="balanceCNIC" placeholder="Enter your CNIC" required>
+                    <input type="password" id="balancePassword" placeholder="Enter your password" required>
+                    <button type="submit" class="btn">Check Balance</button>
+                </form>
+                <div id="balanceResult"></div>
+            </section>
+
+            <!-- Loading Spinner -->
+            <div id="loading-spinner" class="spinner" style="display: none;">Mining... <span class="spinner-animation"></span></div>
+        </div>
+
+        <!-- Blockchain View Modal -->
+        <div id="blockchainViewModal" class="modal">
+            <div class="modal-content">
+                <span class="close" onclick="closeBlockchainView()">&times;</span>
+                <h2>Blockchain</h2>
+                <div id="blockchainData"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Handle Account Creation
+        document.getElementById("registerForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const name = document.getElementById("name").value;
+            const cnic = document.getElementById("cnic").value;
+            const password = document.getElementById("password").value;
+
+            fetch("/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, cnic, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    alert("Error: " + data.error);
+                } else {
+                    alert("Account created! Address: " + data.address);
+                }
+            })
+            .catch(error => alert("Error: " + error));
+        });
+
+        // Handle Transaction
+        document.getElementById("transactionForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const senderCnic = document.getElementById("senderCnic").value;
+            const senderPassword = document.getElementById("senderPassword").value;
+            const receiverCnic = document.getElementById("receiverCnic").value;
+            const amount = parseFloat(document.getElementById("amount").value);
+
+            fetch("/add_transaction", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ senderCnic, senderPassword, receiverCnic, amount })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    alert("Error: " + data.error);
+                } else {
+                    alert(data.message);
+                }
+            })
+            .catch(error => alert("Error: " + error));
+        });
+
+        // Handle Mining Block
+        function mineBlock() {
+            document.getElementById("loading-spinner").style.display = "block";
+            fetch("/mine_block", { method: "POST" })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+                document.getElementById("loading-spinner").style.display = "none";
+            })
+            .catch(error => {
+                alert("Error: " + error);
+                document.getElementById("loading-spinner").style.display = "none";
+            });
+        }
+
+        // Handle View Blockchain
+        function viewBlockchain() {
+            fetch("/get_chain")
+            .then(response => response.json())
+            .then(data => {
+                const blockchainData = document.getElementById("blockchainData");
+                blockchainData.innerHTML = "";
+                data.forEach((block, index) => {
+                    const blockDiv = document.createElement("div");
+                    blockDiv.classList.add("block");
+                    blockDiv.innerHTML = `
+                        <h3>Block #${index + 1}</h3>
+                        <p><strong>Data:</strong> ${block.data}</p>
+                        <p><strong>Hash:</strong> ${block.hash}</p>
+                        <p><strong>Previous Hash:</strong> ${block.prev_hash}</p>
+                        <p><strong>Timestamp:</strong> ${new Date(block.timestamp * 1000).toLocaleString()}</p>
+                        <p><strong>Transactions:</strong> ${JSON.stringify(block.transactions, null, 2)}</p>
+                    `;
+                    blockchainData.appendChild(blockDiv);
+                });
+                document.getElementById("blockchainViewModal").style.display = "block";
+            })
+            .catch(error => alert("Error fetching blockchain data: " + error));
+        }
+
+        function closeBlockchainView() {
+            document.getElementById("blockchainViewModal").style.display = "none";
+        }
+
+        // Handle Check Balance
+        document.getElementById("checkBalanceForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const cnic = document.getElementById("balanceCNIC").value;
+            const password = document.getElementById("balancePassword").value;
+
+            fetch("/get_balance", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ cnic, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById("balanceResult").innerText = data.error;
+                } else {
+                    document.getElementById("balanceResult").innerText = `
+                        Name: ${data.name}
+                        Address: ${data.address}
+                        Balance: ${data.balance} ICT
+                    `;
+                }
+            })
+            .catch(error => document.getElementById("balanceResult").innerText = "Error checking balance");
+        });
+    </script>
+</body>
+</html>
